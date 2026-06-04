@@ -291,11 +291,19 @@ class DataEngine:
     def sync_symbol_adata(self, symbol: str):
         last_date = self._get_last_date(symbol)
         today_date = date.today()
+        today_str = today_date.strftime("%Y%m%d")
 
-        if last_date is not None and date.fromisoformat(last_date) >= today_date:
-            return SyncResult(symbol=symbol, status="skip")
+        if last_date is None:
+            start = self.start_date.replace("-", "")
+        else:
+            last_date_obj = date.fromisoformat(last_date)
+            # 👇 核心优化：如果本地数据已经是今天（或更晚），直接跳过，物理阻断网络请求！
+            if last_date_obj >= today_date:
+                return SyncResult(symbol=symbol, status="skip")
 
-        df = ADataSource.get_ohlcv(symbol, start_date=self.start_date)
+            start = (last_date_obj + timedelta(days=1)).strftime("%Y%m%d")
+
+        df = ADataSource.get_ohlcv(symbol, start_date=start)
 
         if df.empty:
             return SyncResult(symbol=symbol, status="skip")
